@@ -19,11 +19,14 @@
       <button class="btn btn-primary btn-large" id="btn-use" type="button">Usa un buono</button>
     </header>
 
-    <section class="stats" aria-label="Riepilogo">
-      <div><span id="stat-ordered">0</span><small>Ordinati</small></div>
-      <div><span id="stat-received">0</span><small>Ricevuti</small></div>
-      <div><span id="stat-used">0</span><small>Usati</small></div>
-      <div><span id="stat-missing">0</span><small>Da ricevere</small></div>
+    <section class="totals" aria-label="Riepilogo per taglio">
+      <table>
+        <thead>
+          <tr><th scope="col">Taglio</th><th scope="col">Acquistati</th><th scope="col">Usati</th><th scope="col">Rimasti</th></tr>
+        </thead>
+        <tbody id="totals-body"></tbody>
+      </table>
+      <p class="totals-note" id="totals-note" hidden></p>
     </section>
 
     <p class="notice" id="notice-expired" hidden></p>
@@ -39,20 +42,39 @@
     </section>
 
     <div class="tabs" role="tablist">
-      <button class="tab is-active" id="tab-available" type="button" role="tab" aria-selected="true">Disponibili</button>
-      <button class="tab" id="tab-used" type="button" role="tab" aria-selected="false">Usati</button>
+      <button class="tab" id="tab-all" data-tab="all" type="button" role="tab">Tutti</button>
+      <button class="tab" id="tab-available" data-tab="available" type="button" role="tab">Disponibili</button>
+      <button class="tab" id="tab-used" data-tab="used" type="button" role="tab">Usati</button>
     </div>
+    <div class="filters">
+      <input id="search" type="search" inputmode="numeric" autocomplete="off" placeholder="Cerca numero o codice" aria-label="Cerca numero o codice">
+      <div class="chips" id="list-sizes" role="group" aria-label="Filtra per taglio"></div>
+    </div>
+    <p class="list-count" id="list-count"></p>
     <ul class="list" id="list"></ul>
     <p class="empty" id="empty" hidden></p>
   </main>
 
+  <div class="toast" id="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button class="btn-link" id="toast-undo" type="button">Annulla</button>
+  </div>
+
   <section id="pay" class="pay" hidden aria-label="Pagamento">
     <header class="pay-top">
-      <button class="btn-link" id="pay-close" type="button">Chiudi</button>
-      <p class="pay-session" id="pay-session"></p>
+      <div class="pay-bar">
+        <button class="btn-link" id="pay-close" type="button">Chiudi</button>
+        <p class="pay-session" id="pay-session"></p>
+      </div>
+      <div class="chips pay-sizes" id="pay-sizes" role="group" aria-label="Taglio del buono"></div>
+      <div class="pay-last" id="pay-last" role="status">
+        <span id="pay-last-text"></span>
+        <button class="btn-link" id="pay-undo" type="button">Annulla</button>
+      </div>
     </header>
 
     <div class="pay-body" id="pay-body">
+      <p class="pay-num" id="pay-num"></p>
       <canvas id="barcode" aria-label="Codice a barre del buono"></canvas>
       <p class="pay-code" id="pay-code"></p>
       <p class="pay-meta" id="pay-meta"></p>
@@ -60,17 +82,32 @@
     </div>
 
     <div class="pay-finished" id="pay-finished" hidden>
-      <p class="pay-finished-title">Nessun altro buono disponibile</p>
+      <p class="pay-finished-title" id="pay-finished-title"></p>
     </div>
 
     <footer class="pay-actions">
       <button class="btn btn-primary btn-large" id="pay-next" type="button">Scansionato, prossimo</button>
-      <div class="pay-secondary">
-        <button class="btn" id="pay-undo" type="button">Annulla</button>
-        <button class="btn" id="pay-skip" type="button">Salta</button>
-      </div>
+      <button class="btn btn-block" id="pay-skip" type="button">Salta senza usarlo</button>
     </footer>
   </section>
+
+  <dialog id="dlg-size">
+    <h2>Quale buono vuoi usare?</h2>
+    <div class="size-options" id="size-options"></div>
+    <button class="btn btn-block" id="size-cancel" type="button">Annulla</button>
+  </dialog>
+
+  <dialog id="dlg-detail">
+    <h2 id="detail-title"></h2>
+    <p class="detail-code" id="detail-code"></p>
+    <dl class="detail-info" id="detail-info"></dl>
+    <h3>Storico</h3>
+    <ul class="detail-log" id="detail-log"></ul>
+    <button class="btn btn-primary btn-block" id="detail-show" type="button">Mostra barcode</button>
+    <button class="btn btn-block" id="detail-toggle" type="button"></button>
+    <button class="btn btn-block btn-danger" id="detail-delete" type="button">Elimina</button>
+    <button class="btn btn-block" id="detail-close" type="button">Chiudi</button>
+  </dialog>
 
   <dialog id="dlg-message">
     <h2 id="message-title"></h2>
@@ -108,15 +145,15 @@
 
   <dialog id="dlg-backup">
     <h2>Backup</h2>
-    <p>Salva il file su OneDrive. Serve a recuperare i buoni e lo stato "usato" se i dati del browser vengono cancellati.</p>
+    <p>Salva il file su OneDrive. Serve a recuperare i buoni, i numeri e lo stato "usato" se i dati del browser vengono cancellati.</p>
     <button class="btn btn-primary btn-block" id="backup-export" type="button">Esporta backup</button>
     <button class="btn btn-block" id="backup-restore" type="button">Ripristina da file</button>
-    <h3>Conteggi</h3>
+    <h3>Conteggi dei buoni da 10 €</h3>
     <form id="form-settings" method="dialog">
-      <label>Buoni ordinati in totale
+      <label>Buoni da 10 € ordinati in totale
         <input id="setting-ordered" type="number" min="0" step="1" required>
       </label>
-      <label>Buoni usati prima dell'app
+      <label>Buoni da 10 € usati prima dell'app
         <input id="setting-used" type="number" min="0" step="1" required>
       </label>
       <div class="dialog-buttons">
@@ -124,6 +161,7 @@
         <button class="btn btn-primary" type="submit">Salva conteggi</button>
       </div>
     </form>
+    <p class="app-version">Versione app: 2</p>
   </dialog>
 
   <script src="vendor/JsBarcode.code128.min.js"></script>
